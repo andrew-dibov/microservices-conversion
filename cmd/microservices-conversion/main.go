@@ -24,7 +24,9 @@ func main() {
 
 	appLogger.Info("config",
 		"port", appConfig.App.Port,
-		"prod", appConfig.App.Prod)
+		"prod", appConfig.App.Prod,
+		"currency_address", appConfig.CurrencyService.Address,
+		"redis_address", appConfig.RedisClient.Address)
 
 	/* --- --- --- */
 
@@ -34,6 +36,8 @@ func main() {
 		os.Exit(1)
 	}
 	defer currencyClient.Close()
+
+	/* --- --- --- */
 
 	redisClient := clients.NewRedisClient(&appConfig)
 	defer redisClient.Close()
@@ -47,7 +51,7 @@ func main() {
 			Timeout: appConfig.App.KeepaliveTimeout,
 		}))
 
-	conversion.RegisterConversionServer(grpcServer, servers.NewAppServer(currencyClient, redisClient, appLogger))
+	conversion.RegisterConversionServer(grpcServer, servers.NewAppServer(&appConfig, appLogger, currencyClient, redisClient))
 
 	appListener, err := net.Listen("tcp", ":"+appConfig.App.Port)
 	if err != nil {

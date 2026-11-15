@@ -7,6 +7,6 @@ import (
 )
 
 type RedisClient struct {
-	client *redis.Client
-	ttl    time.Duration
+	client    *redis.Client
+	RecordTTL time.Duration
 }

@@ -15,11 +15,10 @@ func (client *RedisClient) Close() error {
 /* --- --- --- */
 
 func (client *RedisClient) Get(ctx context.Context, fromCurrency string, toCurrency string) (float64, bool, error) {
-	key := fmt.Sprintf("rate:%s:%s",
-		strings.ToUpper(strings.TrimSpace(fromCurrency)),
-		strings.ToUpper(strings.TrimSpace(toCurrency)))
+	from := strings.ToUpper(strings.TrimSpace(fromCurrency))
+	to := strings.ToUpper(strings.TrimSpace(toCurrency))
 
-	rate, err := client.client.Get(ctx, key).Float64()
+	rate, err := client.client.Get(ctx, fmt.Sprintf("rate:%s:%s", from, to)).Float64()
 
 	if err == redis.Nil {
 		return 0, false, nil
@@ -33,9 +32,8 @@ func (client *RedisClient) Get(ctx context.Context, fromCurrency string, toCurre
 }
 
 func (client *RedisClient) Set(ctx context.Context, fromCurrency string, toCurrency string, rate float64) error {
-	key := fmt.Sprintf("rate:%s:%s",
-		strings.ToUpper(strings.TrimSpace(fromCurrency)),
-		strings.ToUpper(strings.TrimSpace(toCurrency)))
+	from := strings.ToUpper(strings.TrimSpace(fromCurrency))
+	to := strings.ToUpper(strings.TrimSpace(toCurrency))
 
-	return client.client.Set(ctx, key, rate, client.ttl).Err()
+	return client.client.Set(ctx, fmt.Sprintf("rate:%s:%s", from, to), rate, client.RecordTTL).Err()
 }

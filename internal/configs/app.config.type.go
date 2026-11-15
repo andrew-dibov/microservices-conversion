@@ -6,8 +6,8 @@ type AppConfig struct {
 	App App
 
 	CurrencyService CurrencyService
-
-	RedisClient RedisClient
+	RedisClient     RedisClient
+	KafkaProducer   KafkaProducer
 }
 
 /* --- --- --- */
@@ -38,13 +38,34 @@ type RedisClient struct {
 
 	Database int
 	Password string
-	TTL      time.Duration
 
-	Retries RedisRetries
+	Retries  RedisRetries
+	Timeouts RedisTimeouts
 }
 
 type RedisRetries struct {
 	MaxRetries      int
 	MinRetryBackoff time.Duration
 	MaxRetryBackoff time.Duration
+}
+
+type RedisTimeouts struct {
+	RecordTTL time.Duration
+
+	GetTimeout time.Duration
+	SetTimeout time.Duration
+}
+
+/* --- --- --- */
+
+type KafkaProducer struct {
+	Topic   string
+	Brokers string
+
+	Config KafkaConfig
+}
+
+type KafkaConfig struct {
+	Async        bool
+	BatchTimeout time.Duration
 }

@@ -29,12 +29,28 @@ func NewAppConfig() AppConfig {
 
 			Database: modules.GetIntegerEnv("REDIS_DATABASE", 0),
 			Password: modules.GetStringEnv("REDIS_PASSWORD", ""),
-			TTL:      modules.GetDurationEnv("REDIS_TTL", 5*time.Minute),
 
 			Retries: RedisRetries{
 				MaxRetries:      modules.GetIntegerEnv("REDIS_MAX_RETRIES", 3),
 				MaxRetryBackoff: modules.GetDurationEnv("REDIS_MAX_RETRY_BACKOFF", 3*time.Second),
 				MinRetryBackoff: modules.GetDurationEnv("REDIS_MIN_RETRY_BACKOFF", 100*time.Millisecond),
+			},
+
+			Timeouts: RedisTimeouts{
+				RecordTTL: modules.GetDurationEnv("REDIS_RECORD_TTL", 5*time.Minute),
+
+				GetTimeout: modules.GetDurationEnv("REDIS_GET_TIMEOUT", 2*time.Second),
+				SetTimeout: modules.GetDurationEnv("REDIS_SET_TIMEOUT", 2*time.Second),
+			},
+		},
+
+		KafkaProducer: KafkaProducer{
+			Topic:   modules.GetStringEnv("KAFKA_TOPIC", "conversion"),
+			Brokers: modules.GetStringEnv("KAFKA_BROKERS", "kafka:29092"),
+
+			Config: KafkaConfig{
+				Async:        modules.GetBooleanEnv("KAFKA_ASYNC", false),
+				BatchTimeout: modules.GetDurationEnv("KAFKA_BATCH_TIMEOUT", 10*time.Millisecond),
 			},
 		},
 	}

@@ -3,20 +3,21 @@ package servers
 import (
 	"context"
 	"microservices-conversion/internal/clients"
+	"microservices-conversion/internal/configs"
 	"microservices-conversion/internal/loggers"
 	"microservices-conversion/internal/modules"
 	"microservices-conversion/pkg/api/conversion"
-	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-func NewAppServer(currencyClient *clients.CurrencyClient, redisClient *clients.RedisClient, appLogger *loggers.AppLogger) *AppServer {
+func NewAppServer(appConfig *configs.AppConfig, appLogger *loggers.AppLogger, currencyClient *clients.CurrencyClient, redisClient *clients.RedisClient) *AppServer {
 	return &AppServer{
+		appConfig:      appConfig,
+		appLogger:      appLogger,
 		currencyClient: currencyClient,
 		redisClient:    redisClient,
-		appLogger:      appLogger,
 	}
 }
 
@@ -94,39 +95,38 @@ func (server *AppServer) rate(ctx context.Context, fromCurrency string, toCurren
 
 	/* --- --- --- */
 
-	if rate, ok, err := server.redisClient.Get(ctx, fromCurrency, toCurrency); err == nil {
-		if ok {
-			return rate, nil
-		}
-	} else {
-		server.appLogger.Error("Convert failed to get cache", "error", err)
+	getCtx, cancel := context.WithTimeout(ctx, server.appConfig.RedisClient.Timeouts.GetTimeout)
+	defer cancel()
+
+	if rate, ok, err := server.redisClient.Get(getCtx, fromCurrency, toCurrency); err != nil {
+		server.appLogger.Warn("Convert get cache failed", "error", err, "request_id", modules.GetID(ctx))
+	} else if ok {
+		return rate, nil
 	}
 
 	/* --- --- --- */
 
 	rateResponse, err := server.currencyClient.Rate(ctx, fromCurrency, toCurrency)
 	if err != nil {
-		server.appLogger.Error("AppServer get rate failed", "error", err,
-			"from_currency", fromCurrency,
-			"to_currency", toCurrency,
-			"request_id", modules.GetID(ctx))
+		server.appLogger.Error("Convert get rate failed", "error", err, "request_id", modules.GetID(ctx))
 		return 0, err
 	}
 
 	if rateResponse.Rate <= 0 {
-		server.appLogger.Error("AppServer received invalid rate", "rate", rateResponse.Rate,
-			"request_id", modules.GetID(ctx))
-		return 0, status.Error(codes.Internal, "AppServer received invalid rate")
+		server.appLogger.Error("Convert received invalid rate", "rate", rateResponse.Rate, "request_id", modules.GetID(ctx))
+		return 0, status.Error(codes.Internal, "Convert received invalid rate")
 	}
 
 	/* --- --- --- */
 
+	reqID := modules.GetID(ctx)
+
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second) // move to config
+		setCtx, cancel := context.WithTimeout(context.Background(), server.appConfig.RedisClient.Timeouts.SetTimeout)
 		defer cancel()
 
-		if err := server.redisClient.Set(ctx, fromCurrency, toCurrency, rateResponse.Rate); err != nil {
-			server.appLogger.Error("Convert failed to set cache", "error", err)
+		if err := server.redisClient.Set(setCtx, fromCurrency, toCurrency, rateResponse.Rate); err != nil {
+			server.appLogger.Warn("Convert set cache failed", "error", err, "request_id", reqID)
 		}
 	}()
 
