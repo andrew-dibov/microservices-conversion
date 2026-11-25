@@ -1,0 +1,54 @@
+x-base: &base
+  mem_reservation: 256m
+  mem_limit: 512m
+  cpus: '0.5'
+
+  restart: unless-stopped
+
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-healthcheck: &healthcheck
+  retries: 3
+  timeout: 3s
+  interval: 3s
+  start_period: 3s 
+  start_interval: 3s
+
+# ---
+
+services:
+  conversion:
+    <<: *base
+    image: ${CMD_NAME:-microservices-conversion}:latest
+    container_name: ${CMD_NAME:-microservices-conversion}
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        CMD_NAME: ${CMD_NAME:-microservices-conversion}
+        APP_PORT: ${APP_PORT:-50053}
+        GO_VERSION: ${GO_VERSION:-1.25.0}
+
+    ports:
+      - ${HOST_PORT:-50053}:${APP_PORT:-50053}
+
+    networks:
+      - microservices
+      - microservices-infra
+
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost ${APP_PORT:-50053} || exit 1"]
+      <<: *healthcheck
+
+    depends_on:
+      conversion-kafka:
+        condition: service_healthy
+      conversion-redis:
+        condition: service_healthy
+
+    env_file: [".env"]

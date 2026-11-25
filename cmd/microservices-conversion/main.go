@@ -6,6 +6,7 @@ import (
 	"microservices-conversion/internal/configs"
 	"microservices-conversion/internal/interceptors"
 	"microservices-conversion/internal/loggers"
+	"microservices-conversion/internal/producers"
 	"microservices-conversion/internal/servers"
 	"microservices-conversion/pkg/api/conversion"
 	"net"
@@ -25,8 +26,7 @@ func main() {
 	appLogger.Info("config",
 		"port", appConfig.App.Port,
 		"prod", appConfig.App.Prod,
-		"currency_address", appConfig.CurrencyService.Address,
-		"redis_address", appConfig.RedisClient.Address)
+		"currency_address", appConfig.CurrencyService.Address)
 
 	/* --- --- --- */
 
@@ -44,6 +44,15 @@ func main() {
 
 	/* --- --- --- */
 
+	kafkaProducer, err := producers.NewKafkaProducer(&appConfig)
+	if err != nil {
+		appLogger.Error("NewKafkaProducer returned error", "error", err)
+		os.Exit(1)
+	}
+	defer kafkaProducer.Close()
+
+	/* --- --- --- */
+
 	grpcServer := grpc.NewServer(grpc.MaxRecvMsgSize(4*1024*1024), grpc.MaxSendMsgSize(4*1024*1024),
 		grpc.UnaryInterceptor(interceptors.TraceInterceptor),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
@@ -51,7 +60,7 @@ func main() {
 			Timeout: appConfig.App.KeepaliveTimeout,
 		}))
 
-	conversion.RegisterConversionServer(grpcServer, servers.NewAppServer(&appConfig, appLogger, currencyClient, redisClient))
+	conversion.RegisterConversionServer(grpcServer, servers.NewAppServer(&appConfig, appLogger, currencyClient, redisClient, kafkaProducer))
 
 	appListener, err := net.Listen("tcp", ":"+appConfig.App.Port)
 	if err != nil {

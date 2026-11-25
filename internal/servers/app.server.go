@@ -2,22 +2,25 @@ package servers
 
 import (
 	"context"
+	"math"
 	"microservices-conversion/internal/clients"
 	"microservices-conversion/internal/configs"
 	"microservices-conversion/internal/loggers"
 	"microservices-conversion/internal/modules"
+	"microservices-conversion/internal/producers"
 	"microservices-conversion/pkg/api/conversion"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-func NewAppServer(appConfig *configs.AppConfig, appLogger *loggers.AppLogger, currencyClient *clients.CurrencyClient, redisClient *clients.RedisClient) *AppServer {
+func NewAppServer(appConfig *configs.AppConfig, appLogger *loggers.AppLogger, currencyClient *clients.CurrencyClient, redisClient *clients.RedisClient, kafkaProducer *producers.KafkaProducer) *AppServer {
 	return &AppServer{
 		appConfig:      appConfig,
 		appLogger:      appLogger,
 		currencyClient: currencyClient,
 		redisClient:    redisClient,
+		kafkaProducer:  kafkaProducer,
 	}
 }
 
@@ -79,7 +82,20 @@ func (server *AppServer) Convert(ctx context.Context, request *conversion.Conver
 
 	/* --- --- --- */
 
-	/* push event to kafka for history service */
+	reqID := modules.GetID(ctx)
+
+	go func() {
+		pushCtx, cancel := context.WithTimeout(context.Background(), server.appConfig.KafkaProducer.Timeouts.PushTimeout)
+		defer cancel()
+
+		if reqID != "" {
+			pushCtx = context.WithValue(pushCtx, modules.ID{}, reqID)
+		}
+
+		if err := server.kafkaProducer.Send(pushCtx, response); err != nil {
+			server.appLogger.Warn("Convert failed to push event to kafka", "error", err, "request_id", reqID)
+		}
+	}()
 
 	/* --- --- --- */
 
@@ -112,7 +128,7 @@ func (server *AppServer) rate(ctx context.Context, fromCurrency string, toCurren
 		return 0, err
 	}
 
-	if rateResponse.Rate <= 0 {
+	if math.IsNaN(rateResponse.Rate) || math.IsInf(rateResponse.Rate, 0) || rateResponse.Rate <= 0 {
 		server.appLogger.Error("Convert received invalid rate", "rate", rateResponse.Rate, "request_id", modules.GetID(ctx))
 		return 0, status.Error(codes.Internal, "Convert received invalid rate")
 	}

@@ -48,6 +48,7 @@ test:
 
 clean:
 	@rm -rf pkg
+	@docker network rm microservices microservices-data microservices-infra
 
 help:
 	@echo "install : установить зависимости и собрать docker образ"
@@ -57,3 +58,4 @@ help:
 	@echo "up      : запустить docker compose проект"
 	@echo "down    : остановить docker compose проект"
 	@echo "test    : запустить тестирование"
+	@echo "clean   : удалить пакеты и сети compose"

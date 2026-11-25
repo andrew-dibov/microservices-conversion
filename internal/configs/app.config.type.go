@@ -62,10 +62,20 @@ type KafkaProducer struct {
 	Topic   string
 	Brokers string
 
-	Config KafkaConfig
+	Config   KafkaConfig
+	Timeouts KafkaTimeouts
 }
 
 type KafkaConfig struct {
-	Async        bool
+	BatchSize         int
+	Partitions        int
+	MaxAttempts       int
+	ReplicationFactor int
+}
+
+type KafkaTimeouts struct {
+	PushTimeout  time.Duration
+	WriteTimeout time.Duration
 	BatchTimeout time.Duration
+	CheckTimeout time.Duration
 }

@@ -32,8 +32,8 @@ func NewAppConfig() AppConfig {
 
 			Retries: RedisRetries{
 				MaxRetries:      modules.GetIntegerEnv("REDIS_MAX_RETRIES", 3),
+				MinRetryBackoff: modules.GetDurationEnv("REDIS_MIN_RETRY_BACKOFF", 1*time.Second),
 				MaxRetryBackoff: modules.GetDurationEnv("REDIS_MAX_RETRY_BACKOFF", 3*time.Second),
-				MinRetryBackoff: modules.GetDurationEnv("REDIS_MIN_RETRY_BACKOFF", 100*time.Millisecond),
 			},
 
 			Timeouts: RedisTimeouts{
@@ -46,11 +46,20 @@ func NewAppConfig() AppConfig {
 
 		KafkaProducer: KafkaProducer{
 			Topic:   modules.GetStringEnv("KAFKA_TOPIC", "conversion"),
-			Brokers: modules.GetStringEnv("KAFKA_BROKERS", "kafka:29092"),
+			Brokers: modules.GetStringEnv("KAFKA_BROKERS", "localhost:29092"),
 
 			Config: KafkaConfig{
-				Async:        modules.GetBooleanEnv("KAFKA_ASYNC", false),
-				BatchTimeout: modules.GetDurationEnv("KAFKA_BATCH_TIMEOUT", 10*time.Millisecond),
+				BatchSize:         modules.GetIntegerEnv("KAFKA_BATCH_SIZE", 10),
+				Partitions:        modules.GetIntegerEnv("KAFKA_PARTITIONS", 1),
+				MaxAttempts:       modules.GetIntegerEnv("KAFKA_MAX_ATTEMPTS", 3),
+				ReplicationFactor: modules.GetIntegerEnv("KAFKA_REPLICATION_FACTOR", 1),
+			},
+
+			Timeouts: KafkaTimeouts{
+				PushTimeout:  modules.GetDurationEnv("KAFKA_PUSH_TIMEOUT", 2*time.Second),
+				WriteTimeout: modules.GetDurationEnv("KAFKA_WRITE_TIMEOUT", 2*time.Second),
+				CheckTimeout: modules.GetDurationEnv("KAFKA_CHECK_TIMEOUT", 10*time.Second),
+				BatchTimeout: modules.GetDurationEnv("KAFKA_BATCH_TIMEOUT", 1*time.Second),
 			},
 		},
 	}
