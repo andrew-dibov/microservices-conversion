@@ -56,10 +56,11 @@ func NewAppConfig() AppConfig {
 			},
 
 			Timeouts: KafkaTimeouts{
-				PushTimeout:  modules.GetDurationEnv("KAFKA_PUSH_TIMEOUT", 2*time.Second),
-				WriteTimeout: modules.GetDurationEnv("KAFKA_WRITE_TIMEOUT", 2*time.Second),
-				CheckTimeout: modules.GetDurationEnv("KAFKA_CHECK_TIMEOUT", 10*time.Second),
 				BatchTimeout: modules.GetDurationEnv("KAFKA_BATCH_TIMEOUT", 1*time.Second),
+				WriteTimeout: modules.GetDurationEnv("KAFKA_WRITE_TIMEOUT", 2*time.Second),
+
+				PushTimeout:  modules.GetDurationEnv("KAFKA_PUSH_TIMEOUT", 2*time.Second),
+				CheckTimeout: modules.GetDurationEnv("KAFKA_CHECK_TIMEOUT", 10*time.Second),
 			},
 		},
 	}

@@ -3,7 +3,5 @@
 
 /pkg
 
+!.env
 !.gitignore
-!.dockerignore
-
-!*.template
